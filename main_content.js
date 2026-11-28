@@ -1,57 +1,51 @@
-const clock = () => {
-  // 結果配列初期化
-  let dateTime = [];
+const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
-  // 現在の日時・時刻の情報を取得
-  const d = new Date();
+// 数値を2桁の文字列に変換
+const pad2 = value => String(value).padStart(2, "0");
 
-  // 年を取得
-  let year = d.getFullYear();
-  // 月を取得
-  let month = d.getMonth() + 1;
-  // 日を取得
-  let date = d.getDate();
-  // 曜日を取得
-  let dayNum = d.getDay();
-  const weekday = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-  let day = weekday[dayNum];
-  // 時を取得
-  let hour = d.getHours();
-  // 分を取得
-  let min = d.getMinutes();
-  // 秒を取得
-  let sec = d.getSeconds();
+// 現在の日付・時刻を表示用の文字列に変換
+const clock = (now = new Date()) => {
+  const year = now.getFullYear();
+  const month = pad2(now.getMonth() + 1);
+  const date = pad2(now.getDate());
+  const day = WEEKDAYS[now.getDay()];
+  const hour = pad2(now.getHours());
+  const min = pad2(now.getMinutes());
+  const sec = pad2(now.getSeconds());
 
-  // 1桁の場合は0を足して2桁に
-  month = month < 10 ? "0" + month : month;
-  date = date < 10 ? "0" + date : date;
-  hour = hour < 10 ? "0" + hour : hour;
-  min = min < 10 ? "0" + min : min;
-  sec = sec < 10 ? "0" + sec : sec;
-
-  // 日付・時刻の文字列を作成
-  dateTime[0] = [`${year}.${month}.${date} ${day}`];
-  dateTime[1] = [`${hour}:${min}:${sec}`];
-
-  return dateTime;
+  return [
+    `${year}.${month}.${date} ${day}`,
+    `${hour}:${min}:${sec}`
+  ];
 };
 
-const showTime = () => {
-  setInterval(() => {
-    veiwMsg = clock();
-    //console.log(veiwMsg[0]);
-    document.querySelector(".clock-date").innerText = veiwMsg[0];
-    document.querySelector(".clock-time").innerText = veiwMsg[1];
-  }, 1000);  
-}
+window.addEventListener("DOMContentLoaded", () => {
+  const dateElement = document.querySelector(".clock-date");
+  const timeElement = document.querySelector(".clock-time");
+  let timerId;
 
-window.addEventListener('DOMContentLoaded', function(){
+  const showTime = () => {
+    const now = new Date();
+    const [dateText, timeText] = clock(now);
 
-  // 1秒ごとに実行
-  setTimeout(function () {
+    dateElement.textContent = dateText;
+    timeElement.textContent = timeText;
+
+    // 毎回、次の秒の境界に合わせて更新する
+    timerId = setTimeout(showTime, 1000 - new Date().getMilliseconds());
+  };
+
+  // ページ読み込み直後に時計を表示
+  showTime();
+
+  // バックグラウンドから戻った際に、時刻と更新タイミングを同期
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      clearTimeout(timerId);
+      return;
+    }
+
+    clearTimeout(timerId);
     showTime();
-    // 実行タイミングをミリ秒単位で合わせる
-  }, 1000 - new Date().getUTCMilliseconds() 
-  );
-
+  });
 });
