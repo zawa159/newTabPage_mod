@@ -2,10 +2,13 @@
   "manifest_version": 3,
   "name": "newTabPage_mod",
   "author": "zawa159",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "新しいタブの拡張機能",
-  "permissions" : ["management"],
-  "chrome_url_overrides" : {
+  "permissions": ["tabs"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "chrome_url_overrides": {
     "newtab": "index.html"
   }
 }
