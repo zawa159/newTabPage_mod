@@ -22,7 +22,28 @@ const clock = (now = new Date()) => {
 window.addEventListener("DOMContentLoaded", () => {
   const dateElement = document.querySelector(".clock-date");
   const timeElement = document.querySelector(".clock-time");
+  const memo = document.querySelector(".memo");
+  const memoKey = "memo";
   let timerId;
+
+  const loadMemo = () => {
+    const savedMemo = localStorage.getItem(memoKey) ?? "";
+    if (memo.value !== savedMemo) {
+      memo.value = savedMemo;
+    }
+  };
+
+  memo.addEventListener("input", () => {
+    localStorage.setItem(memoKey, memo.value);
+  });
+
+  window.addEventListener("storage", event => {
+    if (event.storageArea === localStorage && (event.key === memoKey || event.key === null)) {
+      loadMemo();
+    }
+  });
+
+  loadMemo();
 
   const showTime = () => {
     const now = new Date();
