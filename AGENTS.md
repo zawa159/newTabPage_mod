@@ -2,6 +2,8 @@
 
 作業前に [AddonPrograms の共通ルール](../AGENTS.md) を開いて確認し、このファイルの固有ルールと併せて適用する。
 
+Git 運用は [共通ルールの Git と作業報告](../AGENTS.md#git-と作業報告) に従う。dev で自動テストと `TASKS.md` の更新を行い、コミットと origin/dev への push は個別承認なしで実施できる。正式版として利用する main/master への反映には、ユーザーによる実機確認と明示承認が必要。
+
 ## プロジェクト構成
 
 - `manifest.json` は Chrome 拡張機能の設定を定義する。新しいタブの表示には `index.html`、`main_content.js`、`style.css` を使用する。`background.js` は拡張機能の更新後に既存の新しいタブを復元する。
