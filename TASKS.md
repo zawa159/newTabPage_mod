@@ -1,6 +1,6 @@
 # newTabPage_mod の開発タスク
 
-- [x] Playwright E2E と専用 Chromium の preview を整備。2026-12-05 の引き継ぎ確認で自動テスト8件が通過。
+- [x] Playwright E2E と専用 Chromium の preview を整備。2026-12-05 のPC間の引き継ぎ確認で、`1.0.2 (dev)` の Playwright E2E 8件が通過。
 - 手動確認の新しい記録は未確認。性能改善の残課題は下表を参照。
 
 [自動テストと preview の実行手順](e2e/README.md)
