@@ -104,6 +104,34 @@ test('拡張機能が読み込まれる', async ({ extension: { context, page } 
   await expect.poll(() => page.evaluate(() => chrome.runtime.id)).toBe(extensionId);
 });
 
+test('ツールバーで共通アイコンを使い、通常のページでも有効になる', async ({
+  extension: { context, page },
+}) => {
+  await openNewTab(page);
+  const webPage = await context.newPage();
+  const url = 'https://toolbar-check.test/';
+  await webPage.route(url, route => route.fulfill({ body: 'Toolbar check' }));
+  await webPage.goto(url);
+
+  const result = await page.evaluate(async (url) => {
+    const manifest = chrome.runtime.getManifest();
+    const [tab] = await chrome.tabs.query({ url });
+    const currentTab = await chrome.tabs.getCurrent();
+    return {
+      action: manifest.action,
+      icons: manifest.icons,
+      enabledOnNewTab: await chrome.action.isEnabled(currentTab.id),
+      enabledOnWebPage: await chrome.action.isEnabled(tab.id),
+      popup: await chrome.action.getPopup({ tabId: tab.id }),
+    };
+  }, url);
+
+  expect(result.action).toEqual({ default_icon: result.icons });
+  expect(result.enabledOnNewTab).toBe(true);
+  expect(result.enabledOnWebPage).toBe(true);
+  expect(result.popup).toBe('');
+});
+
 test('新しいタブに時計が表示される', async ({ extension: { page } }) => {
   await openNewTab(page);
   await expect(page.locator('.clock-date')).toBeVisible();

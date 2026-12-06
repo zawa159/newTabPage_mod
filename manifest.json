@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "newTabPage_mod",
   "author": "zawa159",
-  "version": "1.0.2.1",
-  "version_name": "1.0.2.1 (dev)",
+  "version": "1.0.2.2",
+  "version_name": "1.0.2.2 (dev)",
   "icons": {
     "16": "assets/icons/icon16.png",
     "32": "assets/icons/icon32.png",
@@ -12,6 +12,14 @@
   },
   "description": "新しいタブの拡張機能",
   "permissions": ["tabs"],
+  "action": {
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
+    }
+  },
   "background": {
     "service_worker": "background.js"
   },
