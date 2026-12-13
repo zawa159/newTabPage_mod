@@ -38,7 +38,12 @@ window.addEventListener("DOMContentLoaded", () => {
   });
 
   window.addEventListener("storage", event => {
-    if (event.storageArea === localStorage && (event.key === memoKey || event.key === null)) {
+    if (event.storageArea !== localStorage || (event.key !== memoKey && event.key !== null)) {
+      return;
+    }
+
+    // 通知が遅れて届く場合があるため、表示を変更する前に最新の保存値を確認する。
+    if (memo.value !== (event.newValue ?? "")) {
       loadMemo();
     }
   });

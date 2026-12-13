@@ -226,3 +226,125 @@ test('メモの編集と消去が開いている新しいタブに反映され�
   await secondPage.reload();
   await expect(secondMemo).toHaveValue('');
 });
+
+async function trackMemoNotifications(page, holdNotifications = true) {
+  await page.addInitScript(holdNotifications => {
+    window.memoNotifications = [];
+    window.addEventListener('storage', event => {
+      if (!event.isTrusted || (event.key !== 'memo' && event.key !== null)) return;
+      window.memoNotifications.push(event);
+      if (holdNotifications) event.stopImmediatePropagation();
+    });
+  }, holdNotifications);
+}
+
+test('複数タブの連続編集と遅延通知で最新のメモを維持する', async ({
+  extension: { context, page },
+}) => {
+  await openNewTab(page);
+  const secondPage = await context.newPage();
+  await trackMemoNotifications(secondPage);
+  await openNewTab(secondPage);
+  const memo = page.getByRole('textbox', { name: 'メモ' });
+  const secondMemo = secondPage.getByRole('textbox', { name: 'メモ' });
+
+  await memo.fill('最初の入力');
+  await memo.fill('次の入力');
+  await expect.poll(() => secondPage.evaluate(() => window.memoNotifications.length)).toBe(2);
+
+  await expect(secondMemo).toHaveValue('');
+
+  const replayNextMemoEvent = () => secondPage.evaluate(() => {
+    const event = window.memoNotifications.shift();
+    window.dispatchEvent(new StorageEvent('storage', event));
+    return document.querySelector('.memo').value;
+  });
+
+  // 後続通知の処理を待つ間も、最初の通知の値に巻き戻らない。
+  expect(await replayNextMemoEvent()).toBe('次の入力');
+
+  await secondMemo.fill('別のタブから入力');
+  expect(await replayNextMemoEvent()).toBe('別のタブから入力');
+  await expect(memo).toHaveValue('別のタブから入力');
+
+  await memo.fill('最終入力');
+  await expect.poll(() => secondPage.evaluate(() => window.memoNotifications.length)).toBe(1);
+  expect(await replayNextMemoEvent()).toBe('最終入力');
+});
+
+test('removeItem と clear による削除が別タブに反映される', async ({
+  extension: { context, page },
+}) => {
+  await openNewTab(page);
+  const secondPage = await context.newPage();
+  await openNewTab(secondPage);
+  const memo = page.getByRole('textbox', { name: 'メモ' });
+  const secondMemo = secondPage.getByRole('textbox', { name: 'メモ' });
+
+  for (const method of ['removeItem', 'clear']) {
+    await memo.fill(method);
+    await expect(secondMemo).toHaveValue(method);
+    await page.evaluate(method => {
+      if (method === 'clear') localStorage.clear();
+      else localStorage.removeItem('memo');
+    }, method);
+    await expect(secondMemo).toHaveValue('');
+    await page.reload();
+    await expect(memo).toHaveValue('');
+  }
+});
+
+for (const holdNotifications of [false, true]) {
+  const scenario = holdNotifications ? '通知を保留してから処理' : '入力ごとに同期';
+  test(`4タブ・30入力のメモ読み書き（${scenario}）`, async ({
+    extension: { context, page },
+  }) => {
+    const tabs = [page];
+    for (let i = 1; i < 4; i++) tabs.push(await context.newPage());
+
+    for (const tab of tabs) {
+      await trackMemoNotifications(tab, holdNotifications);
+      await openNewTab(tab);
+      await tab.evaluate(() => {
+        const counts = { reads: 0, writes: 0 };
+        const { getItem, setItem } = Storage.prototype;
+        Storage.prototype.getItem = function (key) {
+          if (this === localStorage && key === 'memo') counts.reads++;
+          return getItem.call(this, key);
+        };
+        Storage.prototype.setItem = function (key, value) {
+          if (this === localStorage && key === 'memo') counts.writes++;
+          return setItem.call(this, key, value);
+        };
+        window.memoCounts = counts;
+      });
+    }
+
+    const memos = tabs.map(tab => tab.getByRole('textbox', { name: 'メモ' }));
+    for (let i = 1; i <= 30; i++) {
+      const value = `入力 ${i}`;
+      await memos[0].fill(value);
+      if (!holdNotifications) {
+        await Promise.all(memos.slice(1).map(memo => expect(memo).toHaveValue(value)));
+      }
+    }
+
+    for (const tab of tabs.slice(1)) {
+      await expect.poll(() => tab.evaluate(() => window.memoNotifications.length)).toBe(30);
+      if (holdNotifications) {
+        await expect(tab.getByRole('textbox', { name: 'メモ' })).toHaveValue('');
+        const values = await tab.evaluate(() => window.memoNotifications.map(event => {
+          window.dispatchEvent(new StorageEvent('storage', event));
+          return document.querySelector('.memo').value;
+        }));
+        expect(values).toEqual(Array(30).fill('入力 30'));
+      }
+    }
+    const counts = await Promise.all(tabs.map(tab => tab.evaluate(() => window.memoCounts)));
+    const reads = counts.reduce((sum, count) => sum + count.reads, 0);
+    const writes = counts.reduce((sum, count) => sum + count.writes, 0);
+    console.log(`${scenario} | reads=${reads}, writes=${writes}`);
+    expect(writes).toBe(30);
+    expect(reads).toBeLessThanOrEqual(holdNotifications ? 87 : 90);
+  });
+}
